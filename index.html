@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>🎤 生日会 K 歌点歌台</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+body { font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; background: linear-gradient(160deg, #2b0b5c 0%, #5b136e 45%, #9d174d 100%); min-height: 100vh; color: #fff; padding-bottom: 96px; }
+.top { position: sticky; top: 0; z-index: 10; background: rgba(43,11,92,.92); backdrop-filter: blur(8px); padding: 14px 14px 10px; border-bottom: 1px solid rgba(255,255,255,.14); }
+.brand { text-align: center; font-size: 20px; font-weight: 900; color: #fde047; letter-spacing: 1px; margin-bottom: 10px; }
+.nick-row { display: flex; gap: 8px; margin-bottom: 10px; align-items: center; }
+.nick-row label { font-size: 13px; color: #e9d5ff; white-space: nowrap; }
+input { outline: none; border: none; font-family: inherit; }
+.nick-input { flex: 1; height: 36px; border-radius: 999px; padding: 0 14px; font-size: 14px; background: rgba(255,255,255,.95); color: #3b0764; font-weight: 600; }
+.search-row { display: flex; gap: 8px; }
+.search-input { flex: 1; height: 44px; border-radius: 12px; padding: 0 14px; font-size: 16px; background: #fff; color: #2b0b5c; font-weight: 700; }
+.search-btn { height: 44px; padding: 0 18px; border-radius: 12px; border: none; background: linear-gradient(135deg,#fde047,#f59e0b); color: #3b0764; font-size: 15px; font-weight: 900; cursor: pointer; }
+.search-btn:disabled { opacity: .6; }
+.tabs { display: flex; gap: 8px; margin-top: 10px; align-items: center; }
+.tab { height: 32px; padding: 0 14px; border-radius: 999px; background: rgba(255,255,255,.14); color: #fff; border: none; font-size: 13px; font-weight: 700; cursor: pointer; }
+.tab.active { background: #f472b6; color: #fff; }
+.tip-mini { font-size: 11.5px; color: #f0abfc; margin-left: auto; }
+.list { padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; }
+.song { background: rgba(255,255,255,.95); border-radius: 14px; padding: 12px 12px; display: flex; align-items: center; gap: 10px; box-shadow: 0 4px 14px rgba(0,0,0,.14); }
+.s-idx { font-size: 15px; font-weight: 900; color: #a855f7; width: 22px; text-align: center; flex: none; }
+.s-info { flex: 1; min-width: 0; }
+.s-name { font-size: 16px; font-weight: 900; color: #2e1065; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.s-sub { font-size: 12.5px; color: #7c5b93; margin-top: 3px; }
+.add-btn { height: 36px; padding: 0 14px; border-radius: 999px; border: none; background: linear-gradient(135deg,#ff6b95,#db2777); color: #fff; font-size: 13.5px; font-weight: 900; flex: none; cursor: pointer; box-shadow: 0 3px 0 #9d174d; }
+.add-btn.done { background: #dcfce7; color: #15803d; box-shadow: none; }
+.hint { text-align: center; color: #f5d0fe; font-size: 14px; padding: 28px 16px; line-height: 1.7; }
+.my-bar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; background: rgba(26,6,54,.96); border-top: 2px solid #ec4899; padding: 10px 14px calc(10px + env(safe-area-inset-bottom)); }
+.my-title { font-size: 13px; font-weight: 800; color: #fde047; display: flex; justify-content: space-between; }
+.my-list { margin-top: 6px; max-height: 76px; overflow-y: auto; display: flex; flex-wrap: wrap; gap: 6px; }
+.my-chip { font-size: 12px; background: rgba(255,255,255,.14); color: #fff; padding: 3px 9px; border-radius: 999px; }
+.toast { position: fixed; left: 50%; top: 34%; transform: translateX(-50%); z-index: 99; background: rgba(15,23,42,.92); color: #fde047; padding: 12px 22px; border-radius: 12px; font-size: 15px; font-weight: 800; display: none; box-shadow: 0 10px 30px rgba(0,0,0,.4); }
+</style>
+</head>
+<body>
+<div class="top">
+  <div class="brand">🎤 生日会 K 歌点歌台</div>
+  <div class="nick-row">
+    <label>你的名字：</label>
+    <input id="nick" class="nick-input" placeholder="填昵称（选填），大屏会显示你点的歌">
+  </div>
+  <div class="search-row">
+    <input id="kw" class="search-input" placeholder="搜歌名 / 歌手，如：朋友 或 周华健" enterkeyhint="search">
+    <button class="search-btn" id="btnSearch">🔍 搜歌</button>
+  </div>
+  <div class="tabs">
+    <button class="tab active" id="tabHot">🔥 热门点唱榜</button>
+    <button class="tab" id="tabSearchTab">🔍 搜索结果</button>
+    <span class="tip-mini">点「点歌」进大屏队列</span>
+  </div>
+</div>
+<div class="list" id="list"><div class="hint">正在加载热门榜单…</div></div>
+<div class="my-bar">
+  <div class="my-title"><span>🎵 我这次点过的歌</span><span id="myCount">0 首</span></div>
+  <div class="my-list" id="myList"></div>
+</div>
+<div class="toast" id="toast"></div>
+<script>
+var BASE = "https://1487505721-ba4lhsd38x.ap-nanjing.tencentscf.com";
+var CODE = new URLSearchParams(location.search).get('c') || sessionStorage.getItem('ktvCode') || '';
+if (CODE) { try { sessionStorage.setItem('ktvCode', CODE); } catch(e){} }
+var mySongs = [];
+try { mySongs = JSON.parse(sessionStorage.getItem('mySongs') || '[]'); } catch(e){ mySongs = []; }
+document.getElementById('nick').value = localStorage.getItem('ktvNick') || '';
+
+function toast(msg) {
+  var t = document.getElementById('toast');
+  t.textContent = msg; t.style.display = 'block';
+  clearTimeout(window._tt);
+  window._tt = setTimeout(function(){ t.style.display = 'none'; }, 2600);
+}
+function fmtDur(s) { if(!s) return ''; var m=Math.floor(s/60), ss=s%60; return m+':'+(ss<10?'0':'')+ss; }
+function esc(s) { return String(s||'').replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+
+function renderMy() {
+  document.getElementById('myCount').textContent = mySongs.length + ' 首';
+  var box = document.getElementById('myList');
+  box.innerHTML = mySongs.length ? mySongs.slice().reverse().map(function(s){ return '<span class="my-chip">✓ '+esc(s.name)+'</span>'; }).join('') : '<span style="font-size:12px;color:#d8b4fe">还没有点歌，点上面歌曲右侧「点歌」试试</span>';
+  try { sessionStorage.setItem('mySongs', JSON.stringify(mySongs.slice(-50))); } catch(e){}
+}
+function renderSongs(arr) {
+  var box = document.getElementById('list');
+  if (!arr || !arr.length) { box.innerHTML = '<div class="hint">没搜到相关歌曲，换个歌名或歌手试试～</div>'; return; }
+  box.innerHTML = '';
+  arr.forEach(function(s, i) {
+    var row = document.createElement('div'); row.className = 'song';
+    row.innerHTML = '<div class="s-idx">'+(i+1)+'</div><div class="s-info"><div class="s-name">'+esc(s.name)+'</div><div class="s-sub">'+esc(s.artist||'未知歌手')+(s.durationSec?' · '+fmtDur(s.durationSec):'')+'</div></div>';
+    var btn = document.createElement('button'); btn.className = 'add-btn'; btn.textContent = '🎤 点歌';
+    btn.onclick = function(){ submitSong(s, btn); };
+    row.appendChild(btn);
+    box.appendChild(row);
+  });
+}
+async function apiGet(path) {
+  var sep = path.indexOf('?') >= 0 ? '&' : '?';
+  var r = await fetch(BASE + path + sep + 'c=' + encodeURIComponent(CODE));
+  var j = await r.json();
+  if (r.status === 403) {
+    var c = prompt('请输入本次生日会的点歌口令（问主持人要）：');
+    if (c) { CODE = c.trim(); sessionStorage.setItem('ktvCode', CODE); return apiGet(path); }
+  }
+  return j;
+}
+async function loadHot() {
+  document.getElementById('list').innerHTML = '<div class="hint">榜单加载中…</div>';
+  try {
+    var j = await apiGet('/api/rank');
+    renderSongs(j.list || []);
+  } catch(e) { document.getElementById('list').innerHTML = '<div class="hint">加载失败，请检查网络后重试</div>'; }
+}
+async function doSearch() {
+  var kw = document.getElementById('kw').value.trim();
+  if (!kw) { toast('先输入歌名或歌手再搜索'); return; }
+  document.getElementById('btnSearch').disabled = true;
+  document.getElementById('btnSearch').textContent = '搜索中…';
+  document.getElementById('tabHot').classList.remove('active');
+  document.getElementById('tabSearchTab').classList.add('active');
+  document.getElementById('list').innerHTML = '<div class="hint">正在全网搜索「'+esc(kw)+'」…</div>';
+  try {
+    var j = await apiGet('/api/search?kw=' + encodeURIComponent(kw));
+    renderSongs(j.list || []);
+  } catch(e) { document.getElementById('list').innerHTML = '<div class="hint">搜索出错，请稍后再试</div>'; }
+  finally { document.getElementById('btnSearch').disabled = false; document.getElementById('btnSearch').textContent = '🔍 搜歌'; }
+}
+async function submitSong(s, btn) {
+  var nick = document.getElementById('nick').value.trim();
+  localStorage.setItem('ktvNick', nick);
+  btn.disabled = true;
+  try {
+    var r = await fetch(BASE + '/api/queue?c=' + encodeURIComponent(CODE), {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ c: CODE, nick: nick, song: s })
+    });
+    var j = await r.json();
+    if (r.status === 403) { toast(j.error || '点歌口令不正确'); btn.disabled = false; return; }
+    if (!r.ok || !j.ok) { toast(j.error || '提交失败，请再点一次'); btn.disabled = false; return; }
+    btn.textContent = j.dup ? '✓ 已在队列' : '✓ 已点';
+    btn.classList.add('done');
+    toast(j.dup ? '《'+s.name+'》刚刚已点过啦，别重复点哦' : '🎉 已点《'+s.name+'》！几秒后大屏左侧队列见');
+    mySongs.push({ name: s.name, at: Date.now() });
+    renderMy();
+    setTimeout(function(){ btn.disabled = false; }, 3000);
+  } catch(e) {
+    toast('网络有点抖，点歌未成功，请再点一次');
+    btn.disabled = false;
+  }
+}
+document.getElementById('btnSearch').onclick = doSearch;
+document.getElementById('kw').addEventListener('keydown', function(e){ if(e.key==='Enter') doSearch(); });
+document.getElementById('tabHot').onclick = function(){
+  document.getElementById('tabHot').classList.add('active');
+  document.getElementById('tabSearchTab').classList.remove('active');
+  loadHot();
+};
+document.getElementById('tabSearchTab').onclick = function(){ doSearch(); };
+renderMy();
+loadHot();
+</script>
+</body>
+</html>
