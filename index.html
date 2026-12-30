@@ -34,7 +34,20 @@ input { outline: none; border: none; font-family: inherit; }
 .my-title { font-size: 13px; font-weight: 800; color: #fde047; display: flex; justify-content: space-between; }
 .my-list { margin-top: 6px; max-height: 76px; overflow-y: auto; display: flex; flex-wrap: wrap; gap: 6px; }
 .my-chip { font-size: 12px; background: rgba(255,255,255,.14); color: #fff; padding: 3px 9px; border-radius: 999px; }
-.toast { position: fixed; left: 50%; top: 34%; transform: translateX(-50%); z-index: 99; background: rgba(15,23,42,.92); color: #fde047; padding: 12px 22px; border-radius: 12px; font-size: 15px; font-weight: 800; display: none; box-shadow: 0 10px 30px rgba(0,0,0,.4); }
+.toast { position: fixed; left: 50%; top: 34%; transform: translateX(-50%); z-index: 99; background: rgba(15,23,42,.92); color: #fde047; padding: 12px 22px; border-radius: 12px; font-size: 15px; font-weight: 800; display: none; box-shadow: 0 10px 30px rgba(0,0,0,.4); max-width: 86vw; text-align: center; }
+.modal-mask { position: fixed; inset: 0; z-index: 50; background: rgba(10,2,28,.72); display: none; align-items: flex-end; }
+.modal-mask.show { display: flex; }
+.my-sheet { width: 100%; max-height: 78vh; background: #24104a; border-radius: 22px 22px 0 0; padding: 16px 14px calc(16px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; box-shadow: 0 -8px 30px rgba(0,0,0,.4); }
+.my-sheet-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
+.my-sheet-title { font-size: 18px; font-weight: 900; color: #fde047; }
+.my-close { background: rgba(255,255,255,.15); color: #fff; border: none; width: 32px; height: 32px; border-radius: 50%; font-size: 16px; cursor: pointer; }
+.my-note { font-size: 12px; color: #e9d5ff; line-height: 1.5; margin-bottom: 10px; }
+.my-sheet-list { overflow-y: auto; display: flex; flex-direction: column; gap: 8px; max-height: 50vh; }
+.my-row { background: rgba(255,255,255,.95); border-radius: 12px; padding: 10px 12px; display: flex; align-items: center; gap: 10px; }
+.del-btn { height: 34px; padding: 0 14px; border-radius: 999px; border: 1.5px solid #ef4444; background: #fff; color: #dc2626; font-size: 13px; font-weight: 800; flex: none; cursor: pointer; }
+.del-btn:disabled { opacity: .55; cursor: default; }
+.my-clear-btn { margin-top: 10px; align-self: center; background: transparent; border: 1px solid rgba(255,255,255,.28); color: #e9d5ff; border-radius: 999px; font-size: 12px; padding: 5px 14px; cursor: pointer; }
+.my-bar { cursor: pointer; }
 </style>
 </head>
 <body>
@@ -55,17 +68,28 @@ input { outline: none; border: none; font-family: inherit; }
   </div>
 </div>
 <div class="list" id="list"><div class="hint">正在加载热门榜单…</div></div>
-<div class="my-bar">
-  <div class="my-title"><span>🎵 我这次点过的歌</span><span id="myCount">0 首</span></div>
+<div class="my-bar" onclick="openMyModal()">
+  <div class="my-title"><span>📋 已点（点这里查看 / 删除我点的歌）</span><span id="myCount">0 首 ›</span></div>
   <div class="my-list" id="myList"></div>
+</div>
+<div class="modal-mask" id="myModal" onclick="if(event.target===this) closeMyModal()">
+  <div class="my-sheet">
+    <div class="my-sheet-head"><span class="my-sheet-title">我点过的歌</span><button class="my-close" onclick="closeMyModal()">✕</button></div>
+    <div class="my-note">只显示这台手机点过的歌，别人点过的看不到也删不了。<br>已开始演唱的歌不能撤；删除「待唱」中的歌后，约几秒大屏队列同步撤下。</div>
+    <div class="my-sheet-list" id="myModalList"></div>
+    <button class="my-clear-btn" onclick="clearMyLocal()">清空本机记录（不影响大屏队列）</button>
+  </div>
 </div>
 <div class="toast" id="toast"></div>
 <script>
 var BASE = "https://1487505721-ba4lhsd38x.ap-nanjing.tencentscf.com";
 var CODE = new URLSearchParams(location.search).get('c') || sessionStorage.getItem('ktvCode') || '';
 if (CODE) { try { sessionStorage.setItem('ktvCode', CODE); } catch(e){} }
+var DEVICE_ID = localStorage.getItem('ktvDeviceId') || ('d' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4));
+try { localStorage.setItem('ktvDeviceId', DEVICE_ID); } catch(e){}
 var mySongs = [];
-try { mySongs = JSON.parse(sessionStorage.getItem('mySongs') || '[]'); } catch(e){ mySongs = []; }
+try { mySongs = JSON.parse(localStorage.getItem('ktvMyOrdersV1') || '[]'); } catch(e){ mySongs = []; }
+if (!Array.isArray(mySongs)) mySongs = [];
 document.getElementById('nick').value = localStorage.getItem('ktvNick') || '';
 
 function toast(msg) {
@@ -78,10 +102,54 @@ function fmtDur(s) { if(!s) return ''; var m=Math.floor(s/60), ss=s%60; return m
 function esc(s) { return String(s||'').replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
 
 function renderMy() {
-  document.getElementById('myCount').textContent = mySongs.length + ' 首';
+  document.getElementById('myCount').textContent = mySongs.length + ' 首 ›';
   var box = document.getElementById('myList');
-  box.innerHTML = mySongs.length ? mySongs.slice().reverse().map(function(s){ return '<span class="my-chip">✓ '+esc(s.name)+'</span>'; }).join('') : '<span style="font-size:12px;color:#d8b4fe">还没有点歌，点上面歌曲右侧「点歌」试试</span>';
-  try { sessionStorage.setItem('mySongs', JSON.stringify(mySongs.slice(-50))); } catch(e){}
+  box.innerHTML = mySongs.length ? mySongs.slice(-12).reverse().map(function(s){ return '<span class="my-chip">'+esc(s.name)+'</span>'; }).join('') : '<span style="font-size:12px;color:#d8b4fe">还没有点歌，点「点歌」后加入列表（可删除）</span>';
+  try { localStorage.setItem('ktvMyOrdersV1', JSON.stringify(mySongs.slice(-80))); } catch(e){}
+  if (document.getElementById('myModal').classList.contains('show')) renderMyModal();
+}
+function openMyModal() { document.getElementById('myModal').classList.add('show'); renderMyModal(); }
+function closeMyModal() { document.getElementById('myModal').classList.remove('show'); }
+function renderMyModal() {
+  var box = document.getElementById('myModalList');
+  if (!mySongs.length) { box.innerHTML = '<div class="hint">你还没有在这台手机上点歌哦</div>'; return; }
+  box.innerHTML = '';
+  mySongs.slice().reverse().forEach(function(s) {
+    var row = document.createElement('div'); row.className = 'my-row';
+    var mvTag = s.mvHash ? '<span style="font-size:10px;font-weight:700;color:#0284c7">[有MV]</span> ' : '<span style="font-size:10px;font-weight:700;color:#d97706">[无MV]</span> ';
+    row.innerHTML = '<div class="s-info"><div class="s-name">'+mvTag+esc(s.name)+'</div><div class="s-sub">'+esc(s.artist||'未知歌手')+'</div></div>';
+    var btn = document.createElement('button'); btn.className = 'del-btn';
+    btn.textContent = s.canceling ? '撤单中…' : '删除';
+    btn.disabled = !!s.canceling;
+    btn.onclick = function(){ cancelMySong(s._id); };
+    row.appendChild(btn);
+    box.appendChild(row);
+  });
+}
+async function cancelMySong(id) {
+  var item = null;
+  for (var i=0;i<mySongs.length;i++) if (mySongs[i]._id === id) item = mySongs[i];
+  if (!item || item.canceling) return;
+  item.canceling = true; renderMyModal();
+  try {
+    var r = await fetch(BASE + '/api/cancel?c=' + encodeURIComponent(CODE), {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ c: CODE, oid: DEVICE_ID, nick: item.nick || '', song: { name: item.name, artist: item.artist, hash: item.hash } })
+    });
+    var j = await r.json();
+    if (!r.ok || !j.ok) { item.canceling = false; renderMyModal(); toast(j.error || '撤单失败，请再试一次'); return; }
+    mySongs = mySongs.filter(function(x){ return x._id !== id; });
+    renderMy();
+    toast('已申请撤掉《' + item.name + '》（若已在唱则不可撤）');
+  } catch (e) {
+    item.canceling = false; renderMyModal();
+    toast('网络抖动，撤单未提交成功');
+  }
+}
+function clearMyLocal() {
+  if (!mySongs.length) return;
+  mySongs = []; renderMy();
+  toast('已清空本机显示记录（大屏队列不受影响）');
 }
 function renderSongs(arr) {
   var box = document.getElementById('list');
@@ -135,7 +203,7 @@ async function submitSong(s, btn) {
   try {
     var r = await fetch(BASE + '/api/queue?c=' + encodeURIComponent(CODE), {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ c: CODE, nick: nick, song: s })
+      body: JSON.stringify({ c: CODE, nick: nick, song: Object.assign({}, s, { oid: DEVICE_ID }) })
     });
     var j = await r.json();
     if (r.status === 403) { toast(j.error || '点歌口令不正确'); btn.disabled = false; return; }
@@ -143,7 +211,7 @@ async function submitSong(s, btn) {
     btn.textContent = j.dup ? '✓ 已在队列' : '✓ 已点';
     btn.classList.add('done');
     toast(j.dup ? '《'+s.name+'》刚刚已点过啦，别重复点哦' : '🎉 已点《'+s.name+'》！几秒后大屏左侧队列见');
-    mySongs.push({ name: s.name, at: Date.now() });
+    mySongs.push({ _id: Date.now() + '_' + Math.random().toString(36).slice(2, 7), name: s.name, artist: s.artist || '', mvHash: s.mvHash || '', hash: s.hash || '', nick: nick, oid: DEVICE_ID, at: Date.now() });
     renderMy();
     setTimeout(function(){ btn.disabled = false; }, 3000);
   } catch(e) {
