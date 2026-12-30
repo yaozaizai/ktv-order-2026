@@ -89,7 +89,8 @@ function renderSongs(arr) {
   box.innerHTML = '';
   arr.forEach(function(s, i) {
     var row = document.createElement('div'); row.className = 'song';
-    row.innerHTML = '<div class="s-idx">'+(i+1)+'</div><div class="s-info"><div class="s-name">'+esc(s.name)+'</div><div class="s-sub">'+esc(s.artist||'未知歌手')+(s.durationSec?' · '+fmtDur(s.durationSec):'')+'</div></div>';
+    var mvTag = s.mvHash ? '<span style="display:inline-block;font-size:10px;font-weight:700;padding:1px 5px;border-radius:4px;background:#0284c7;color:#fff;margin-left:6px;vertical-align:middle">有MV</span>' : '<span style="display:inline-block;font-size:10px;font-weight:700;padding:1px 5px;border-radius:4px;background:#d97706;color:#fff;margin-left:6px;vertical-align:middle">无MV</span>';
+    row.innerHTML = '<div class="s-idx">'+(i+1)+'</div><div class="s-info"><div class="s-name">'+esc(s.name)+mvTag+'</div><div class="s-sub">'+esc(s.artist||'未知歌手')+(s.durationSec?' · '+fmtDur(s.durationSec):'')+'</div></div>';
     var btn = document.createElement('button'); btn.className = 'add-btn'; btn.textContent = '🎤 点歌';
     btn.onclick = function(){ submitSong(s, btn); };
     row.appendChild(btn);
